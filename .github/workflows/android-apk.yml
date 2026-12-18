@@ -8,18 +8,22 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - uses: android-actions/setup-android@v3
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Build APK
         run: |
@@ -30,27 +34,8 @@ jobs:
           PROJECT_DIR=$(dirname "$(find unpacked -name settings.gradle | head -n 1)")
           gradle -p "$PROJECT_DIR" assembleDebug
 
-      - uses: actions/upload-artifact@v4
+      - name: Save APK
+        uses: actions/upload-artifact@v4
         with:
           name: Sehir-Hayati-RP-APK
           path: unpacked/**/app/build/outputs/apk/debug/app-debug.apk
-se'mall':show('🏬 Şehir AVM','Alışveriş yap veya küçük bir mola ver.',[{label:'Sinema bileti — $60',action:"buyItem('Sinema bileti',60)"},{label:'Kahve — $20',action:"buyItem('Kahve',20)"},{label:'AVM görev panosu',action:'openJobs()'}]);break}}
-function buyItem(n,p){if(money<p){say('Yeterli paran yok. İşler menüsünden para kazan.');return}money-=p;inventory.push(n);closePanel();say(n+' satın alındı!');updateStats()}
-function openJobs(){show('💼 İş ve Görev Merkezi','Başlangıçta kurye işi yap. Görevleri tamamlayarak para ve tecrübe kazan.',[{label:'Kurye işi: 3 teslimat — $750',action:'startDelivery()'},{label:'Taksi şoförü — $500',action:'taxiJob()'},{label:'Market vardiyası — $400',action:'marketJob()'},{label:'Günlük görev — $300',action:'dailyJob()'}])}
-function startDelivery(){job='delivery';delivery=0;closePanel();say('Kurye görevi başladı! Şehirde 3 teslimat noktası bul: Market, AVM ve Emlak. Her birine yaklaş.');}
-function taxiJob(){closePanel();if(!car){say('Taksi işi için önce galeriden araba almalısın.');return}gain(500);say('Taksi vardiyası tamamlandı. $500 kazandın!')}
-function marketJob(){closePanel();gain(400);say('Market vardiyasını tamamladın. $400 kazandın!')}
-function dailyJob(){closePanel();gain(300);say('Günlük görev tamamlandı. $300 kazandın!')}
-function openGarage(){show('🚘 Araç Galerisi','Bir araç satın al. Araca sahip olduktan sonra galerinin yakınında E tuşuyla binip inebilirsin.',carModels.map((v,i)=>({label:`${v.name} — $${v.price.toLocaleString('tr-TR')}`,action:`buyCar(${i})`})))}
-function buyCar(i){let v=carModels[i];if(money<v.price){say('Bu araç için paran yetmiyor.');return}if(car!==null){say('Şimdilik bir araç sahiplenebilirsin.');return}money-=v.price;car=i;closePanel();say(v.name+' satın alındı! Galeriye yaklaş ve E ile araca bin.')}
-function openHome(){show('🏠 Emlak Ofisi','Kendi evini satın al. Ev sahibi olmak oyun ilerlemesinin önemli bir parçası.',[{label:'Küçük daire — $8.000',action:"buyHome('Küçük daire',8000)"},{label:'Şehir evi — $25.000',action:"buyHome('Şehir evi',25000)"},{label:'Lüks villa — $75.000',action:"buyHome('Lüks villa',75000)"}])}
-function buyHome(n,p){if(home){say('Zaten bir evin var.');return}if(money<p){say('Yeterli paran yok. Görev yaparak biriktir.');return}money-=p;home=n;closePanel();say(n+' satın alındı! Artık ev sahibisin.')}
-function openBusiness(){show('🏢 İşletme Satın Al','Pasif gelir elde etmek için işletme satın al. İşletmeler her oyun dakikasında gelir üretir.',[{label:'Küçük market — $12.000',action:"buyBusiness('Küçük market',12000,100)"},{label:'Giyim mağazası — $30.000',action:"buyBusiness('Giyim mağazası',30000,250)"},{label:'Oto galeri — $60.000',action:"buyBusiness('Oto galeri',60000,500)"}])}
-function buyBusiness(n,p,inc){if(money<p){say('Yeterli paran yok. Önce çalışıp sermaye biriktir.');return}money-=p;owned.push({n,inc});closePanel();say(n+' artık senin! Düzenli gelir kazandıracak.')}
-function openInventory(){show('🎒 Çanta',inventory.length?inventory.join(' • '):'Çantan şimdilik boş.',[{label:'Tamam',action:'closePanel()'}])}
-function openMap(){show('🗺️ Şehir Rehberi','Haritadaki renkli binalar: Market, Giyim, Ekipman, Araç Galerisi, AVM, Kargo, Emlak ve İş Merkezi.',[{label:'Görevleri gör',action:'openJobs()'}])}
-function saveGame(){localStorage.setItem('sehirRP',JSON.stringify({player,money,level,xp,home,car,owned,inventory}));say('Oyun kaydedildi!')}
-function loadGame(){try{let s=JSON.parse(localStorage.getItem('sehirRP'));if(s){Object.assign({},{ });player=s.player;money=s.money;level=s.level;xp=s.xp;home=s.home;car=s.car;owned=s.owned;inventory=s.inventory}}catch(e){}}
-setInterval(()=>{if(owned.length){let n=owned.reduce((a,b)=>a+b.inc,0);money+=n;updateStats();say('İşletmelerinden $'+n+' gelir geldi!')}},60000);
-loadGame();draw();tick();
-</script></body></html>
