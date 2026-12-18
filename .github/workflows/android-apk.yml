@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Şehir Hayatı RP</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101820;color:#eef4f6;font:15px system-ui;overflow:hidden}
+#wrap{height:100dvh;display:flex;flex-direction:column}header{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px;background:#182630}
+h1{font-size:17px;margin:0}#stats{font-size:12px;color:#b9cbd2;text-align:right}
+#game{display:block;width:100%;flex:1;min-height:0;background:#263c38;touch-action:none}
+#bar{display:flex;gap:6px;padding:7px;background:#182630;overflow-x:auto}
+button{border:1px solid #46606c;background:#263b47;color:white;border-radius:10px;padding:9px 12px;font-weight:650;white-space:nowrap}
+button:active{background:#416272}button:disabled{opacity:.4}
+#panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,430px);max-height:78vh;overflow:auto;background:#14232cf2;border:1px solid #66808c;border-radius:16px;padding:16px;box-shadow:0 12px 40px #0009;display:none}
+#panel h2{margin:0 0 8px}#panel p{color:#c4d3d8;line-height:1.45}#panel .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}#panel button{white-space:normal}
+#hint{position:absolute;top:58px;left:10px;background:#12232bd9;padding:7px 10px;border-radius:9px;font-size:12px;pointer-events:none}
+#controls{position:absolute;bottom:72px;right:12px;display:grid;grid-template-columns:55px 55px;gap:7px}
+#controls button{height:48px;background:#142630d9;font-size:20px}
+#toast{position:absolute;top:100px;left:50%;transform:translateX(-50%);background:#d9f0df;color:#163523;padding:9px 14px;border-radius:10px;display:none;font-weight:700}
+@media(min-width:800px){#game{max-height:calc(100dvh - 106px)}}
+</style></head>
+<body><div id="wrap">
+<header><h1>🏙️ ŞEHİR HAYATI RP</h1><div id="stats">💵 $2.500 · 🏠 Ev yok · 🚗 Yaya</div></header>
+<canvas id="game" width="1280" height="720"></canvas>
+<div id="hint">Haritada dolaş • Binalara yaklaşınca etkileşim açılır • Araca binmek için galeriye git</div>
+<div id="controls"><button id="up">▲</button><button id="right">▶</button><button id="left">◀</button><button id="down">▼</button></div>
+<div id="toast"></div>
+<div id="bar">
+<button onclick="openJobs()">💼 İşler</button><button onclick="openMap()">🗺️ Şehir</button><button onclick="openGarage()">🚘 Galeri</button><button onclick="openHome()">🏠 Emlak</button><button onclick="openInventory()">🎒 Çanta</button><button onclick="saveGame()">💾 Kaydet</button>
+</div></div><div id="panel"></div>
+<script>
+const c=document.getElementById('game'),ctx=c.getContext('2d'),panel=document.getElementById('panel'),stats=document.getElementById('stats'),toastEl=document.getElementById('toast');
+let player={x:620,y:360,angle:0,car:false},money=2500,level=1,xp=0,home=null,car=null,owned=[],inventory=[],job=null,delivery=0;
+let keys={},toastTimer=0,near=null,clock=0;
+const buildings=[
+{x:70,y:70,w:210,h:130,name:'MİNİ MARKET',type:'market',color:'#d4a34f',desc:'Yiyecek, içecek ve günlük ihtiyaçlar.'},
+{x:350,y:55,w:220,h:145,name:'MODA GİYİM',type:'clothes',color:'#9a79c7',desc:'Kıyafet ve tarzını yenile.'},
+{x:690,y:55,w:230,h:145,name:'SİLAH DÜKKÂNI',type:'arms',color:'#b45e55',desc:'Koleksiyonluk ekipman mağazası.'},
+{x:1000,y:70,w:210,h:130,name:'ARAÇ GALERİSİ',type:'dealer',color:'#5a9ab4',desc:'Araba satın al ve şehirde sür.'},
+{x:70,y:500,w:230,h:145,name:'AVM',type:'mall',color:'#6d9d82',desc:'Alışveriş, yemek ve eğlence.'},
+{x:390,y:500,w:210,h:145,name:'KARGO MERKEZİ',type:'job',color:'#bd884c',desc:'Kurye olarak para kazan.'},
+{x:720,y:500,w:220,h:145,name:'EMLAK OFİSİ',type:'estate',color:'#688cc2',desc:'Ev satın al ve mülk sahibi ol.'},
+{x:1010,y:490,w:200,h:155,name:'İŞ MERKEZİ',type:'business',color:'#7b8a96',desc:'Kendi işletmeni satın al.'}
+];
+const roads=[{x:0,y:270,w:1280,h:100},{x:0,y:420,w:1280,h:45},{x:300,y:0,w:70,h:720},{x:620,y:0,w:70,h:720},{x:950,y:0,w:70,h:720}];
+const carModels=[{name:'Şehir Hatchback',price:4500,speed:3.2,color:'#e5c64e'},{name:'Sport Coupe',price:12000,speed:4.7,color:'#d95f58'},{name:'Lüks Sedan',price:22000,speed:4.1,color:'#75a8db'}];
+function draw(){
+ ctx.clearRect(0,0,1280,720);ctx.fillStyle='#46634d';ctx.fillRect(0,0,1280,720);
+ // park areas
+ ctx.fillStyle='#527456';ctx.fillRect(0,0,1280,720);
+ roads.forEach(r=>{ctx.fillStyle='#41494c';ctx.fillRect(r.x,r.y,r.w,r.h);ctx.strokeStyle='#d4c98b';ctx.setLineDash([24,20]);ctx.lineWidth=3;ctx.beginPath();if(r.w>r.h){ctx.moveTo(r.x,r.y+r.h/2);ctx.lineTo(r.x+r.w,r.y+r.h/2)}else{ctx.moveTo(r.x+r.w/2,r.y);ctx.lineTo(r.x+r.w/2,r.y+r.h)}ctx.stroke();ctx.setLineDash([])});
+ buildings.forEach(b=>{ctx.fillStyle='#0005';ctx.fillRect(b.x+7,b.y+9,b.w,b.h);ctx.fillStyle=b.color;ctx.fillRect(b.x,b.y,b.w,b.h);ctx.fillStyle='#18252b';ctx.fillRect(b.x+12,b.y+15,b.w-24,45);ctx.fillStyle='#eaf0ed';ctx.font='bold 20px system-ui';ctx.textAlign='center';ctx.fillText(b.name,b.x+b.w/2,b.y+42);ctx.fillStyle='#263b3e';for(let i=0;i<Math.floor((b.w-35)/42);i++){ctx.fillRect(b.x+18+i*42,b.y+75,28,34)}ctx.fillStyle='#e8e2ca';ctx.fillRect(b.x+b.w/2-19,b.y+b.h-32,38,32)});
+ // trees
+ for(let i=0;i<26;i++){let x=(i*173+35)%1280,y=(i*97+20)%720;if(!roads.some(r=>x>r.x-15&&x<r.x+r.w+15&&y>r.y-15&&y<r.y+r.h+15)&&!buildings.some(b=>x>b.x-10&&x<b.x+b.w+10&&y>b.y-10&&y<b.y+b.h+10)){ctx.fillStyle='#294b35';ctx.beginPath();ctx.arc(x,y,13,0,7);ctx.fill();ctx.fillStyle='#77956a';ctx.beginPath();ctx.arc(x-3,y-4,9,0,7);ctx.fill()}}
+ // parked cars
+ [[430,315,'#5d9dc9'],[800,315,'#b9bfc1'],[1080,440,'#d46a55'],[520,440,'#d9d1a1']].forEach(a=>drawCar(a[0],a[1],a[2],0,false));
+ drawCar(player.x,player.y,player.car?carModels[car].color:'#f0d7a1',player.angle,player.car);
+ // minimap
+ ctx.fillStyle='#101c20cc';ctx.fillRect(1080,12,185,105);ctx.fillStyle='#b6c8c5';ctx.font='12px system-ui';ctx.textAlign='left';ctx.fillText('ŞEHİR HARİTASI',1090,29);ctx.fillStyle='#607a69';ctx.fillRect(1090,38,165,68);buildings.forEach(b=>{ctx.fillStyle=b.color;ctx.fillRect(1090+b.x/1280*165,38+b.y/720*68,Math.max(4,b.w/1280*165),Math.max(4,b.h/720*68))});ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(1090+player.x/1280*165,38+player.y/720*68,3,0,7);ctx.fill();
+ near=buildings.find(b=>Math.hypot(player.x-(b.x+b.w/2),player.y-(b.y+b.h/2))<Math.max(b.w,b.h)*.58);
+ if(near){ctx.fillStyle='#101c20dd';ctx.fillRect(420,650,440,42);ctx.fillStyle='white';ctx.font='18px system-ui';ctx.textAlign='center';ctx.fillText(near.name+' — dokun / E: etkileşim',640,678)}
+ updateStats();requestAnimationFrame(draw)
+}
+function drawCar(x,y,color,a,main){ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.fillStyle='#172126';ctx.fillRect(-25,-14,50,28);ctx.fillStyle=color;ctx.fillRect(-21,-12,42,24);ctx.fillStyle='#b9d5dc';ctx.fillRect(-9,-10,18,20);ctx.fillStyle='#f8edc8';ctx.fillRect(17,-9,4,6);ctx.fillRect(17,4,4,6);ctx.restore()}
+function updateStats(){stats.textContent=`💵 $${money.toLocaleString('tr-TR')} · ⭐ Seviye ${level} · 🏠 ${home||'Ev yok'} · 🚗 ${car===null?'Yaya':carModels[car].name}`}
+function say(s){toastEl.textContent=s;toastEl.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.style.display='none',2300)}
+function gain(n){money+=n;xp+=Math.max(1,Math.floor(n/100));if(xp>=level*10){xp=0;level++;say('Seviye atladın! Artık daha fazla iş açıldı.')}updateStats()}
+function move(dx,dy){let speed=player.car?carModels[car].speed:2.7;player.x=Math.max(25,Math.min(1255,player.x+dx*speed));player.y=Math.max(25,Math.min(695,player.y+dy*speed));if(dx||dy)player.angle=Math.atan2(dy,dx)}
+function tick(){let dx=(keys.right?1:0)-(keys.left?1:0),dy=(keys.down?1:0)-(keys.up?1:0);if(dx||dy)move(dx,dy);if(keys.e)interact();keys.e=false;requestAnimationFrame(tick)}
+['up','down','left','right'].forEach(k=>{let el=document.getElementById(k);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,()=>keys[k]=false))});
+document.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='w'||k==='arrowup')keys.up=true;if(k==='s'||k==='arrowdown')keys.down=true;if(k==='a'||k==='arrowleft')keys.left=true;if(k==='d'||k==='arrowright')keys.right=true;if(k==='e')interact();if(k==='escape')closePanel()});
+document.addEventListener('keyup',e=>{let k=e.key.toLowerCase();if(['w','arrowup'].includes(k))keys.up=false;if(['s','arrowdown'].includes(k))keys.down=false;if(['a','arrowleft'].includes(k))keys.left=false;if(['d','arrowright'].includes(k))keys.right=false});
+c.addEventListener('pointerdown',e=>{if(near)interact()});
+function show(title,desc,buttons){panel.innerHTML=`<h2>${title}</h2><p>${desc}</p><div class="grid">${buttons.map(b=>`<button ${b.disabled?'disabled':''} onclick="${b.action}">${b.label}</button>`).join('')}</div><p><button onclick="closePanel()">Kapat</button></p>`;panel.style.display='block'}
+function closePanel(){panel.style.display='none'}
+function interact(){if(!near){say('Etkileşim için bir binaya yaklaş.');return}switch(near.type){case'market':show('🛒 Mini Market','Günlük ihtiyaçlarını satın al.',[{label:'Sandviç — $25',action:"buyItem('Sandviç',25)"},{label:'İçecek — $15',action:"buyItem('İçecek',15)"},{label:'İlk yardım kiti — $90',action:"buyItem('İlk yardım kiti',90)"}]);break;
+case'clothes':show('👕 Moda Giyim','Tarzını değiştir. Her alışverişte yeni kombin açılır.',[{label:'Günlük kombin — $180',action:"buyItem('Günlük kombin',180)"},{label:'Lüks kombin — $650',action:"buyItem('Lüks kombin',650)"}]);break;
+case'arms':show('🛡️ Ekipman Mağazası','Kurgusal şehir ekipmanları ve aksesuarlar.',[{label:'Güvenlik yeleği — $350',action:"buyItem('Güvenlik yeleği',350)"},{label:'Spor çantası — $120',action:"buyItem('Spor çantası',120)"}]);break;
+case'dealer':openGarage();break;case'job':openJobs();break;case'estate':openHome();break;case'business':openBusiness();break;case'mall':show('🏬 Şehir AVM','Alışveriş yap veya küçük bir mola ver.',[{label:'Sinema bileti — $60',action:"buyItem('Sinema bileti',60)"},{label:'Kahve — $20',action:"buyItem('Kahve',20)"},{label:'AVM görev panosu',action:'openJobs()'}]);break}}
+function buyItem(n,p){if(money<p){say('Yeterli paran yok. İşler menüsünden para kazan.');return}money-=p;inventory.push(n);closePanel();say(n+' satın alındı!');updateStats()}
+function openJobs(){show('💼 İş ve Görev Merkezi','Başlangıçta kurye işi yap. Görevleri tamamlayarak para ve tecrübe kazan.',[{label:'Kurye işi: 3 teslimat — $750',action:'startDelivery()'},{label:'Taksi şoförü — $500',action:'taxiJob()'},{label:'Market vardiyası — $400',action:'marketJob()'},{label:'Günlük görev — $300',action:'dailyJob()'}])}
+function startDelivery(){job='delivery';delivery=0;closePanel();say('Kurye görevi başladı! Şehirde 3 teslimat noktası bul: Market, AVM ve Emlak. Her birine yaklaş.');}
+function taxiJob(){closePanel();if(!car){say('Taksi işi için önce galeriden araba almalısın.');return}gain(500);say('Taksi vardiyası tamamlandı. $500 kazandın!')}
+function marketJob(){closePanel();gain(400);say('Market vardiyasını tamamladın. $400 kazandın!')}
+function dailyJob(){closePanel();gain(300);say('Günlük görev tamamlandı. $300 kazandın!')}
+function openGarage(){show('🚘 Araç Galerisi','Bir araç satın al. Araca sahip olduktan sonra galerinin yakınında E tuşuyla binip inebilirsin.',carModels.map((v,i)=>({label:`${v.name} — $${v.price.toLocaleString('tr-TR')}`,action:`buyCar(${i})`})))}
+function buyCar(i){let v=carModels[i];if(money<v.price){say('Bu araç için paran yetmiyor.');return}if(car!==null){say('Şimdilik bir araç sahiplenebilirsin.');return}money-=v.price;car=i;closePanel();say(v.name+' satın alındı! Galeriye yaklaş ve E ile araca bin.')}
+function openHome(){show('🏠 Emlak Ofisi','Kendi evini satın al. Ev sahibi olmak oyun ilerlemesinin önemli bir parçası.',[{label:'Küçük daire — $8.000',action:"buyHome('Küçük daire',8000)"},{label:'Şehir evi — $25.000',action:"buyHome('Şehir evi',25000)"},{label:'Lüks villa — $75.000',action:"buyHome('Lüks villa',75000)"}])}
+function buyHome(n,p){if(home){say('Zaten bir evin var.');return}if(money<p){say('Yeterli paran yok. Görev yaparak biriktir.');return}money-=p;home=n;closePanel();say(n+' satın alındı! Artık ev sahibisin.')}
+function openBusiness(){show('🏢 İşletme Satın Al','Pasif gelir elde etmek için işletme satın al. İşletmeler her oyun dakikasında gelir üretir.',[{label:'Küçük market — $12.000',action:"buyBusiness('Küçük market',12000,100)"},{label:'Giyim mağazası — $30.000',action:"buyBusiness('Giyim mağazası',30000,250)"},{label:'Oto galeri — $60.000',action:"buyBusiness('Oto galeri',60000,500)"}])}
+function buyBusiness(n,p,inc){if(money<p){say('Yeterli paran yok. Önce çalışıp sermaye biriktir.');return}money-=p;owned.push({n,inc});closePanel();say(n+' artık senin! Düzenli gelir kazandıracak.')}
+function openInventory(){show('🎒 Çanta',inventory.length?inventory.join(' • '):'Çantan şimdilik boş.',[{label:'Tamam',action:'closePanel()'}])}
+function openMap(){show('🗺️ Şehir Rehberi','Haritadaki renkli binalar: Market, Giyim, Ekipman, Araç Galerisi, AVM, Kargo, Emlak ve İş Merkezi.',[{label:'Görevleri gör',action:'openJobs()'}])}
+function saveGame(){localStorage.setItem('sehirRP',JSON.stringify({player,money,level,xp,home,car,owned,inventory}));say('Oyun kaydedildi!')}
+function loadGame(){try{let s=JSON.parse(localStorage.getItem('sehirRP'));if(s){Object.assign({},{ });player=s.player;money=s.money;level=s.level;xp=s.xp;home=s.home;car=s.car;owned=s.owned;inventory=s.inventory}}catch(e){}}
+setInterval(()=>{if(owned.length){let n=owned.reduce((a,b)=>a+b.inc,0);money+=n;updateStats();say('İşletmelerinden $'+n+' gelir geldi!')}},60000);
+loadGame();draw();tick();
+</script></body></html>
